@@ -53,6 +53,8 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}th{background:var(--s
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:170px;background:var(--tx);color:var(--bg);padding:9px 18px;border-radius:22px;z-index:30;display:none;max-width:90%;text-align:center}
 .big{font-size:21px;font-weight:700;color:var(--ok)}
 .st{font-size:13px;padding:8px 12px;border-radius:12px;margin-bottom:10px}.st.w{background:var(--free);color:var(--warn)}.st.k{background:var(--soft);color:var(--ok)}
+.vd{opacity:.6}.bd2{font-size:11px;border-radius:10px;padding:1px 8px;background:var(--soft);color:var(--pri);font-weight:400}.bd2.r{background:#f8dcd6;color:#a02d1c}
+details summary{cursor:pointer;font-weight:700}
 </style>
 </head>
 <body>
@@ -67,7 +69,7 @@ const $=s=>document.querySelector(s),fmt=n=>Math.round(n||0).toLocaleString('en'
 esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toLowerCase();
 const defSet=()=>({name:'داروخانه رستمی',addr:'شهر کانی سور بلوار مولوی',tel:'',foot:'با آرزوی سلامتی برای شما'});
-const base=()=>DATA.map(d=>({n:d[0],p:d[1],o:d[2]})),newD=()=>({date:'',patient:'',nid:'',def:'بیمه',items:[]});
+const base=()=>DATA.map(d=>({n:d[0],p:d[1],o:d[2]})),newD=()=>({date:'',patient:'',nid:'',editId:0,def:'بیمه',items:[]});
 let S={set:defSet(),drugs:base(),arc:[]},db=null,ready=false,mode='load',tab='new',q='',D=newD(),_last=null;
 const IC={new:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',arc:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',drg:'<rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-40 12 12)"/><path d="M9.5 14.5l5-5"/>',set:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'};
 /* ---------- storage (offline: localStorage + IndexedDB) ---------- */
@@ -81,11 +83,11 @@ try{const d=JSON.parse(localStorage.getItem('rx_draft'));if(d&&d.items)D=d}catch
 const dsave=()=>{try{localStorage.setItem('rx_draft',JSON.stringify(D))}catch(e){}};
 const locSave=()=>{const j=JSON.stringify(S);try{localStorage.setItem('rx_off',j)}catch(e){}idbSet(j)};
 const status=()=>'ذخیره روی این دستگاه',syn=t=>{const e=$('#syn');if(e)e.textContent=t},canW=()=>true;
-const putInv=a=>{S.arc.push(a);locSave()},rmInv=id=>{S.arc=S.arc.filter(x=>x.id!==id);locSave()},putDrugs=()=>locSave();
+const putInv=a=>{S.arc=S.arc.filter(x=>x.id!==a.id);S.arc.push(a);locSave()},rmInv=id=>{S.arc=S.arc.filter(x=>x.id!==id);locSave()},putDrugs=()=>locSave();
 let _t;const putSet=()=>{clearTimeout(_t);_t=setTimeout(locSave,500)};
 function init(){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  idbGet().then(j=>{if(j&&adopt(j))soft()})}
-function soft(){if($('#ov').innerHTML)return;if(tab==='new'){const h=$('#no');if(h)h.textContent=nextNo()}else if(tab==='arc')rArc();else if(tab==='drg')rDrg();else if(tab==='set'&&!document.activeElement.matches('input,textarea'))rSet()}
+function soft(){if($('#ov').innerHTML)return;if(tab==='new'){const h=$('#no');if(h)h.textContent=D.editId||nextNo()}else if(tab==='arc')rArc();else if(tab==='drg')rDrg();else if(tab==='set'&&!document.activeElement.matches('input,textarea'))rSet()}
 const needBk=()=>S.arc.length&&(!S.lastBackup||Date.now()-S.lastBackup>6048e5);
 /* ---------- helpers ---------- */
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
@@ -102,7 +104,7 @@ function render(){
 const head=t=>`<div class="brand"><div><b>${esc(S.set.name)}</b><small>${t}</small></div><span id="syn">${status()}</span></div>`;
 /* ---------- new invoice ---------- */
 function rNew(){
- $('#app').innerHTML=head('فاکتور شمارهٔ <span id="no">'+nextNo()+'</span>')+`<div id="stt"></div>
+ $('#app').innerHTML=head((D.editId?'ویرایش فاکتور شمارهٔ ':'فاکتور شمارهٔ ')+'<span id="no">'+(D.editId||nextNo())+'</span>')+`<div id="stt"></div>${D.editId?'<div class="st w">در حال ویرایش فاکتور ثبت‌شده؛ با ذخیره، نسخهٔ قبلی در «سابقهٔ ویرایش» نگه داشته می‌شود.</div>':''}
  ${needBk()?'<div class="st w">مدتی است فایل پشتیبان نگرفته‌اید. از «تنظیمات» پشتیبان بگیرید تا با پاک شدن اطلاعات مرورگر فاکتورها از بین نروند.</div>':''}
  <div class="card"><div class="row"><div><label>تاریخ (خالی = امروز)</label><input id="dt" inputmode="numeric" placeholder="${today()}" value="${esc(D.date)}" oninput="D.date=this.value;dsave()"></div>
  <div><label>نام بیمار / مشتری</label><input id="pt" value="${esc(D.patient)}" oninput="D.patient=this.value;dsave();stt()"></div></div>
@@ -125,12 +127,14 @@ function problem(){if(!D.patient.trim())return'نام بیمار را بنویس
 function stt(){const p=problem(),e=$('#stt');if(e)e.innerHTML=(/^\d{10}$/.test(norm(D.nid||'').trim())&&!okNid(D.nid)?'<div class="st w">⚠ کد ملی به نظر درست نیست؛ دوباره بررسی کنید.</div>':'')+(p?`<div class="st w">⚠ ${p}</div>`:`<div class="st k">✓ آمادهٔ ثبت</div>`)}
 function totals(){const s=sums(D.items,D.def);stt();
  $('#sum').innerHTML=`<div class="nums" style="margin:0 0 8px"><span>جمع کل<b>${fmt(s.tot)}</b></span><span>سهم سازمان<b>${fmt(s.org)}</b></span><span>قابل پرداخت بیمار<b class="big">${fmt(s.pat)}</b></span></div>
- <div class="row"><button class="d f0" onclick="clearD()">پاک کردن</button><button class="p" onclick="finish()">ثبت و بایگانی ✓</button></div>`}
-function clearD(){ask('فاکتور در حال ثبت پاک شود؟',()=>{D=newD();dsave();rNew()})}
+ <div class="row"><button class="d f0" onclick="clearD()">${D.editId?'لغو ویرایش':'پاک کردن'}</button><button class="p" onclick="finish()">${D.editId?'ذخیرهٔ ویرایش ✓':'ثبت و بایگانی ✓'}</button></div>`}
+function clearD(){ask(D.editId?'ویرایش لغو شود؟ تغییرات ذخیره نمی‌شود.':'فاکتور در حال ثبت پاک شود؟',()=>{D=newD();dsave();rNew()})}
 function finish(){const p=problem();if(p)return toast(p);if(!canW())return;
- const items=D.items.slice().reverse().map(i=>{const c=calc(i,D.def);return{n:i.n,q:+i.q,p:i.p,o:c.o,t:c.t}}),s=sums(D.items,D.def);
- const a={id:nextNo(),date:normDate(D.date),patient:D.patient.trim(),nid:norm(D.nid||'').trim(),items,total:s.tot,org:s.org,pat:s.pat,ts:Date.now()};
- _last=a;putInv(a);D=newD();dsave();toast('فاکتور بایگانی شد');render();view(a.id)}
+ const items=D.items.slice().reverse().map(i=>{const c=calc(i,D.def);return{n:i.n,q:+i.q,p:i.p,o:c.o,o0:i.o,t:c.t}}),s=sums(D.items,D.def);
+ const old=D.editId?findA(D.editId):null;if(D.editId&&!old)return toast('فاکتور اصلی پیدا نشد');
+ const a={id:old?old.id:nextNo(),date:normDate(D.date),patient:D.patient.trim(),nid:norm(D.nid||'').trim(),items,total:s.tot,org:s.org,pat:s.pat,ts:old?old.ts:Date.now()};
+ if(old){a.rev=(old.rev||0)+1;a.edTs=Date.now();a.hist=(old.hist||[]).concat([{ts:old.edTs||old.ts,date:old.date,patient:old.patient,nid:old.nid||'',items:old.items,total:old.total,org:old.org,pat:old.pat}])}
+ _last=a;putInv(a);D=newD();dsave();toast(old?'ویرایش ذخیره شد':'فاکتور بایگانی شد');render();view(a.id)}
 /* ---------- drug picker ---------- */
 function pick(){ov(`<input id="sq" placeholder="بخشی از نام دارو… مثلاً سفی 400" oninput="pl(this.value)"><div id="pl"></div><button style="width:100%;margin-top:8px" onclick="ov('')">بستن</button>`);pl('');setTimeout(()=>$('#sq')&&$('#sq').focus(),60)}
 function match(list,v){const w=norm(v).split(/\s+/).filter(Boolean);return list.map((d,i)=>[d,i]).filter(x=>{const n=norm(x[0].n);return w.every(t=>n.includes(t))})}
@@ -140,25 +144,31 @@ function addD(i){const d=S.drugs[i];if(d.p==null)return toast('این دارو �
  if(k<0){D.items.unshift({n:d.n,q:1,p:d.p,o:d.o,t:null});dsave();rNew()}else toast('این دارو قبلاً در فاکتور هست؛ تعدادش را همین‌جا تغییر دهید');
  const j=k<0?0:k,e=$('#qi'+j),c=$('#it'+j);scrollTo(0,0);c.scrollIntoView({block:'center'});c.classList.add('fl');e.focus();e.select()}
 /* ---------- archive ---------- */
-function rArc(){const l=S.arc.slice().sort((a,b)=>b.id-a.id).filter(a=>!q||norm(`${a.id} ${a.date} ${a.patient} ${a.nid||''}`).includes(norm(q))),s=l.reduce((x,a)=>{x.t+=a.total;x.o+=a.org;x.p+=a.pat;return x},{t:0,o:0,p:0});
- $('#app').innerHTML=head(`بایگانی · ${l.length} فاکتور`)+`<input placeholder="جستجو: نام، تاریخ یا شماره" value="${esc(q)}" oninput="q=this.value;rArc()" style="margin-bottom:10px">
+function rArc(){const l=S.arc.slice().sort((a,b)=>b.id-a.id).filter(a=>!q||norm(`${a.id} ${a.date} ${a.patient} ${a.nid||''}`).includes(norm(q))),s=l.filter(a=>!a.void).reduce((x,a)=>{x.t+=a.total;x.o+=a.org;x.p+=a.pat;return x},{t:0,o:0,p:0});
+ $('#app').innerHTML=head(`بایگانی · ${l.length} فاکتور${l.some(a=>a.void)?' ('+l.filter(a=>a.void).length+' باطل)':''}`)+`<input placeholder="جستجو: نام، تاریخ یا شماره" value="${esc(q)}" oninput="q=this.value;rArc()" style="margin-bottom:10px">
  <div class="card nums" style="margin-top:0"><span>جمع فروش<b>${fmt(s.t)}</b></span><span>سهم سازمان<b>${fmt(s.o)}</b></span><span>سهم بیمار<b>${fmt(s.p)}</b></span></div>
- ${l.map(a=>`<div class="card" onclick="view(${a.id})"><div class="row"><div class="nm">#${a.id} · ${esc(a.patient)}</div><div class="mut f0">${esc(a.date)}</div></div><div class="nums"><span>${a.items.length} قلم</span><span>بیمار <b>${fmt(a.pat)}</b></span></div></div>`).join('')||'<div class="mut" style="text-align:center;padding:20px">فاکتوری نیست.</div>'}`;
+ ${l.map(a=>`<div class="card${a.void?' vd':''}" onclick="view(${a.id})"><div class="row"><div class="nm">#${a.id} · ${esc(a.patient)}${a.void?' <span class="bd2 r">باطل</span>':''}${a.rev?' <span class="bd2">ویرایش‌شده</span>':''}</div><div class="mut f0">${esc(a.date)}</div></div><div class="nums"><span>${a.items.length} قلم</span><span>بیمار <b>${fmt(a.pat)}</b></span></div></div>`).join('')||'<div class="mut" style="text-align:center;padding:20px">فاکتوری نیست.</div>'}`;
  if(q){const e=$('#app input');e.focus();e.setSelectionRange(q.length,q.length)}}
 const findA=id=>S.arc.find(x=>x.id===id)||(_last&&_last.id===id?_last:null);
 function view(id){const a=findA(id);if(!a)return;const st=S.set;
  ov(`<div class="card" style="text-align:center"><div class="nm" style="font-size:17px">${esc(st.name)}</div><div class="mut">${esc(st.addr)} ${st.tel?'· '+esc(st.tel):''}</div></div>
- <div class="card"><div class="row"><span>فاکتور فروش شمارهٔ <b>${a.id}</b></span><span class="f0">${esc(a.date)}</span></div><div>بیمار: <b>${esc(a.patient)}</b>${a.nid?` · کد ملی: <b>${esc(a.nid)}</b>`:''}</div>
+ <div class="card"><div class="row"><span>فاکتور فروش شمارهٔ <b>${a.id}</b></span><span class="f0">${esc(a.date)}</span></div><div>بیمار: <b>${esc(a.patient)}</b>${a.nid?` · کد ملی: <b>${esc(a.nid)}</b>`:''}</div>${a.void?`<div class="st w" style="margin:8px 0 0">⚠ این فاکتور باطل شده است (${fmtT(a.void.ts)}) — دلیل: ${esc(a.void.reason)}</div>`:''}
  <div class="wrap"><table><tr><th>دارو</th><th>تعداد</th><th>کل</th><th>سازمان</th><th>بیمار</th></tr>${a.items.map(i=>{const t=Math.round(i.p*i.q),o=Math.round(t*i.o/100);return`<tr><td>${esc(i.n)}${i.t==='آزاد'?' <span class="mut">(آزاد)</span>':''}</td><td>${i.q}</td><td>${fmt(t)}</td><td>${fmt(o)}</td><td>${fmt(t-o)}</td></tr>`}).join('')}
  <tr><th>جمع</th><th></th><th>${fmt(a.total)}</th><th>${fmt(a.org)}</th><th>${fmt(a.pat)}</th></tr></table></div>
  <div class="row" style="margin-top:10px"><span>قابل پرداخت توسط بیمار (ریال)</span><span class="big f0">${fmt(a.pat)}</span></div></div>
+ ${(a.hist||[]).length?`<details class="card"><summary>سابقهٔ ویرایش (${a.hist.length} نسخهٔ قبلی)</summary>${a.hist.slice().reverse().map((h,k)=>`<div class="mut" style="margin-top:8px"><b>نسخهٔ ${a.hist.length-k} · ${fmtT(h.ts)}</b> — جمع ${fmt(h.total)} · بیمار ${fmt(h.pat)}<br>${h.items.map(i=>esc(i.n)+' × '+i.q).join('، ')}${h.patient!==a.patient||h.date!==a.date?'<br>'+esc(h.patient)+' | '+esc(h.date):''}</div>`).join('')}</details>`:''}
  <div class="row" style="margin-bottom:8px"><button class="p" onclick="pdf(${a.id},'A4')">PDF · A4</button><button class="p" onclick="pdf(${a.id},'A5')">PDF · A5</button></div>
- <div class="row"><button onclick="share(${a.id})">کپی متن</button><button class="d" onclick="delA(${a.id})">حذف</button><button onclick="ov('')">بستن</button></div>`)}
+ <div class="row"><button onclick="share(${a.id})">کپی متن</button>${a.void?'':`<button onclick="editA(${a.id})">ویرایش</button><button class="d" onclick="voidA(${a.id})">ابطال</button>`}<button onclick="ov('')">بستن</button></div>`)}
 function share(id){const a=findA(id),st=S.set;
- const t=[st.name,`فاکتور ${a.id} | ${a.date}`,`بیمار: ${a.patient}${a.nid?' | کد ملی: '+a.nid:''}`,'',...a.items.map(i=>`• ${i.n} × ${i.q} = ${fmt(i.p*i.q)}${i.t==='آزاد'?' (آزاد)':''}`),'',`جمع کل: ${fmt(a.total)}`,`سهم سازمان: ${fmt(a.org)}`,`قابل پرداخت بیمار: ${fmt(a.pat)} ریال`,'',st.foot].join('\n');
+ const t=[st.name+(a.void?' — فاکتور باطل‌شده':''),`فاکتور ${a.id} | ${a.date}`,`بیمار: ${a.patient}${a.nid?' | کد ملی: '+a.nid:''}`,'',...a.items.map(i=>`• ${i.n} × ${i.q} = ${fmt(i.p*i.q)}${i.t==='آزاد'?' (آزاد)':''}`),'',`جمع کل: ${fmt(a.total)}`,`سهم سازمان: ${fmt(a.org)}`,`قابل پرداخت بیمار: ${fmt(a.pat)} ریال`,'',st.foot].join('\n');
  if(navigator.share)navigator.share({text:t}).catch(()=>{});else copy(t)}
 function copy(t){try{navigator.clipboard.writeText(t).then(()=>toast('کپی شد'),()=>toast('کپی نشد'))}catch(e){toast('کپی نشد')}}
-function delA(id){ask(`فاکتور ${id} برای همیشه حذف شود؟`,()=>{rmInv(id);ov('');render()})}
+const fmtT=ts=>{try{return new Date(ts).toLocaleString('fa-IR-u-ca-persian',{dateStyle:'short',timeStyle:'short'})}catch(e){return''}};
+function editA(id){const a=findA(id);if(!a||a.void)return;if(D.items.length||D.patient.trim())ask('فاکتور نیمه‌کارهٔ فعلی پاک می‌شود و ویرایش این فاکتور شروع می‌شود. ادامه؟',()=>loadEdit(a));else loadEdit(a)}
+function loadEdit(a){D={date:a.date,patient:a.patient,nid:a.nid||'',def:'بیمه',editId:a.id,items:a.items.slice().reverse().map(i=>({n:i.n,q:i.q,p:i.p,o:i.o0!=null?i.o0:(i.t==='آزاد'?((S.drugs.find(d=>d.n===i.n)||{}).o||0):i.o),t:i.t}))};dsave();ov('');tab='new';render();scrollTo(0,0)}
+function voidA(id){ov(`<h1>ابطال فاکتور ${id}</h1><div class="mut">فاکتور باطل‌شده حذف نمی‌شود؛ شماره‌اش می‌ماند و در جمع فروش حساب نمی‌شود. این کار قابل بازگشت نیست.</div><label>دلیل ابطال</label><input id="vr" placeholder="مثلاً: اشتباه در ثبت دارو"><div class="row" style="margin-top:12px"><button class="d" onclick="doVoid(${id})">ابطال فاکتور</button><button onclick="view(${id})">انصراف</button></div>`)}
+function doVoid(id){const o=findA(id),r=$('#vr').value.trim();if(!o)return;if(r.length<3)return toast('دلیل ابطال را بنویسید');if(!canW())return;const a=JSON.parse(JSON.stringify(o));a.void={ts:Date.now(),reason:r};_last=a;putInv(a);ov('');render();view(id)}
+function clearAll(){ask('همهٔ فاکتورها برای همیشه پاک می‌شوند و شماره‌گذاری از ۱ شروع می‌شود. ادامه؟',()=>ask('مطمئن هستید؟ پیشنهاد می‌شود اول از «دانلود فایل پشتیبان» پشتیبان بگیرید.',async()=>{if(!canW())return;for(const a of S.arc.slice())await rmInv(a.id);S.arc=[];try{locSave()}catch(e){}toast('همهٔ فاکتورها پاک شد');render()}))}
 /* ---------- PDF ---------- */
 async function makePdf(a,size){
  const W=1240,H=1754,R=1170,L=70,F='Tahoma,"Segoe UI",Roboto,sans-serif',st=S.set,pages=[],K={pri:'#1f4e5f',soft:'#e7f0ef',tx:'#1b2a2f',mut:'#6d7e83',gold:'#b8893a',ln:'#d8e2e3',fr:'#fbeed6'};
@@ -186,7 +196,7 @@ async function makePdf(a,size){
  box(L+14,y+125,512,90,14,K.pri);T('قابل پرداخت بیمار',L+500,y+170,{z:28,b:1,c:'#fff'});T(fmt(a.pat),L+34,y+170,{a:'left',z:38,b:1,c:'#fff'});
  box(R-420,y,420,230,18,null,K.ln);T('مهر و امضا',R-210,y+34,{a:'center',z:22,c:K.mut});
  T(st.foot,W/2,H-62,{a:'center',z:26,c:K.pri,m:1000});
- pages.forEach((p,i)=>{if(pages.length>1){c=p;x=p.getContext('2d');x.direction='rtl';T(`صفحه ${i+1} از ${pages.length}`,W/2,H-24,{a:'center',z:20,c:K.mut})}});
+ pages.forEach((p,i)=>{c=p;x=p.getContext('2d');x.direction='rtl';if(pages.length>1)T(`صفحه ${i+1} از ${pages.length}`,W/2,H-24,{a:'center',z:20,c:K.mut});if(a.void){x.save();x.translate(W/2,H/2);x.rotate(-0.6);x.globalAlpha=.16;T('باطل',0,0,{a:'center',z:340,b:1,c:'#c0392b'});x.restore()}if(a.rev&&i===0)T(`ویرایش‌شده (نسخهٔ ${a.rev+1})`,L,H-24,{a:'left',z:20,c:K.mut})});
  const bufs=await Promise.all(pages.map(p=>new Promise(r=>p.toBlob(r,'image/jpeg',.92)).then(b=>b.arrayBuffer())));
  return buildPdf(bufs.map(b=>new Uint8Array(b)),W,H,size==='A5'?[420,595]:[595,842])}
 function buildPdf(js,w,h,pg){const e=new TextEncoder(),ps=[];let off=0;const of=[];const add=v=>{const b=typeof v==='string'?e.encode(v):v;ps.push(b);off+=b.length},N=js.length;
@@ -215,7 +225,7 @@ function rSet(){const s=S.set;$('#app').innerHTML=head('تنظیمات')+(isApp(
  ${[['name','نام داروخانه'],['addr','آدرس'],['tel','تلفن'],['foot','توضیح پایین فاکتور']].map(f=>`<label>${f[1]}</label><input value="${esc(s[f[0]])}" oninput="S.set.${f[0]}=this.value;putSet()">`).join('')}</div>
  <div class="card"><b>پشتیبان‌گیری</b><div class="mut">اطلاعات فقط روی همین دستگاه ذخیره می‌شود. برای استفاده روی دستگاه دیگر: اینجا «دانلود فایل پشتیبان» را بزنید، فایل را به دستگاه دیگر بفرستید و آنجا «بازیابی از فایل» را انتخاب کنید. هفته‌ای یک بار هم پشتیبان بگیرید.</div>
  <div class="row" style="margin:8px 0"><button class="p" onclick="dlBackup()">دانلود فایل پشتیبان</button><button onclick="$('#bf').click()">بازیابی از فایل</button></div><input id="bf" type="file" accept=".json,application/json" hidden onchange="fileRest(this)"><div class="row" style="margin:8px 0"><button onclick="copy(JSON.stringify({set:S.set,drugs:S.drugs,arc:S.arc}))">کپی متن پشتیبان</button><button onclick="rest()">بازیابی از متن</button></div><textarea id="bk" placeholder="برای بازیابی، متن پشتیبان را اینجا بچسبانید"></textarea></div>
- <div class="card"><button class="d" onclick="ask('فهرست داروها به فهرست اولیهٔ فایل اکسل برگردد؟ تغییرات قیمت از بین می‌رود.',()=>{if(!canW())return;S.drugs=base();locSave();toast('انجام شد')})">بازگشت فهرست داروها به حالت اولیه</button></div>`}
+ <div class="card"><button class="d" onclick="ask('فهرست داروها به فهرست اولیهٔ فایل اکسل برگردد؟ تغییرات قیمت از بین می‌رود.',()=>{if(!canW())return;S.drugs=base();locSave();toast('انجام شد')})">بازگشت فهرست داروها به حالت اولیه</button></div><div class="card"><div class="mut">فقط برای شروع کار بعد از آزمایش برنامه. بعد از شروع فروش واقعی، فاکتور را حذف نکنید؛ از «ابطال» استفاده کنید.</div><button class="d" style="width:100%" onclick="clearAll()">پاک کردن همهٔ فاکتورها و شروع از شمارهٔ ۱</button></div>`}
 function rest(){try{const o=JSON.parse($('#bk').value);if(!o.drugs||!o.arc)throw 0;ask('فاکتورهای پشتیبان به اطلاعات فعلی اضافه و داروها و تنظیمات جایگزین شود؟',async()=>{if(!canW())return;const ids=new Set(S.arc.map(a=>a.id));S.set=Object.assign(defSet(),o.set);S.drugs=o.drugs;putSet();putDrugs();for(const a of o.arc)if(!ids.has(a.id))await putInv(a);toast('بازیابی شد');render()})}catch(e){toast('متن پشتیبان معتبر نیست')}}
 function ov(h){$('#ov').innerHTML=h?`<div class="sheet" onclick="if(event.target===this)ov('')"><div>${h}</div></div>`:''}
 function ask(m,f){window._f=f;ov(`<p>${esc(m)}</p><div class="row"><button class="p" onclick="ov('');_f()">بله</button><button onclick="ov('')">انصراف</button></div>`)}
