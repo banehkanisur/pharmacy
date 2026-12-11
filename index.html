@@ -121,8 +121,8 @@ function qty(i,d){D.items[i].q=Math.max(1,(+D.items[i].q||0)+d);dsave();rNew()}
 function flip(i){const it=D.items[i],c=calc(it,D.def);it.t=c.t==='آزاد'?'بیمه':'آزاد';dsave();rNew()}
 function setQ(i,v){D.items[i].q=+norm(v)||0;dsave();const c=calc(D.items[i],D.def);$('#t'+i).textContent=fmt(c.tot);$('#o'+i).textContent=fmt(c.org);$('#b'+i).textContent=fmt(c.pat);totals()}
 function okNid(v){v=norm(v).trim();if(!/^\d{10}$/.test(v)||/^(\d)\1{9}$/.test(v))return false;let s=0;for(let i=0;i<9;i++)s+=(+v[i])*(10-i);const r=s%11,c=+v[9];return r<2?c===r:c===11-r}
-function problem(){if(!D.patient.trim())return'نام بیمار را بنویسید';if(!D.items.length)return'هنوز دارویی انتخاب نشده';if(D.items.some(i=>!(i.q>0)))return'تعداد بعضی داروها خالی است';return''}
-function stt(){const p=problem(),e=$('#stt');if(e)e.innerHTML=(D.nid&&!okNid(D.nid)?'<div class="st w">⚠ کد ملی به نظر درست نیست؛ دوباره بررسی کنید.</div>':'')+(p?`<div class="st w">⚠ ${p}</div>`:`<div class="st k">✓ آمادهٔ ثبت</div>`)}
+function problem(){if(!D.patient.trim())return'نام بیمار را بنویسید';if(D.nid&&D.nid.trim()&&!/^\d{10}$/.test(norm(D.nid).trim()))return'کد ملی باید دقیقاً ۱۰ رقم (فقط عدد) باشد، یا خالی بماند';if(!D.items.length)return'هنوز دارویی انتخاب نشده';if(D.items.some(i=>!(i.q>0)))return'تعداد بعضی داروها خالی است';return''}
+function stt(){const p=problem(),e=$('#stt');if(e)e.innerHTML=(/^\d{10}$/.test(norm(D.nid||'').trim())&&!okNid(D.nid)?'<div class="st w">⚠ کد ملی به نظر درست نیست؛ دوباره بررسی کنید.</div>':'')+(p?`<div class="st w">⚠ ${p}</div>`:`<div class="st k">✓ آمادهٔ ثبت</div>`)}
 function totals(){const s=sums(D.items,D.def);stt();
  $('#sum').innerHTML=`<div class="nums" style="margin:0 0 8px"><span>جمع کل<b>${fmt(s.tot)}</b></span><span>سهم سازمان<b>${fmt(s.org)}</b></span><span>قابل پرداخت بیمار<b class="big">${fmt(s.pat)}</b></span></div>
  <div class="row"><button class="d f0" onclick="clearD()">پاک کردن</button><button class="p" onclick="finish()">ثبت و بایگانی ✓</button></div>`}
