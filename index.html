@@ -98,7 +98,9 @@ function normDate(v){v=norm(v).trim();if(!v)return today();if(/^\d{8}$/.test(v))
 const nextNo=()=>{if(SC&&SC.dev){let m=0;S.arc.forEach(a=>{const x=String(a.id).match(/^([A-Z])-(\d+)$/);if(x&&x[1]===SC.dev)m=Math.max(m,+x[2])});return SC.dev+'-'+(m+1)}return S.arc.reduce((m,a)=>Math.max(m,+a.id||0),0)+1};
 function calc(it,def){const t=it.t||def,o=t==='آزاد'?0:(it.o||0),tot=Math.round((it.p||0)*(it.q||0)),org=Math.round(tot*o/100);return{t,o,tot,org,pat:tot-org}}
 const sums=(items,def)=>items.reduce((a,i)=>{const c=calc(i,def);a.tot+=c.tot;a.org+=c.org;a.pat+=c.pat;return a},{tot:0,org:0,pat:0});
-function setTab(t){tab=t;q='';render();scrollTo(0,0)}
+let setOpen=0;const sUnlocked=()=>!S.set.pin||Date.now()<setOpen,pinS=cb=>sUnlocked()?cb():pin(cb);
+function setTab(t){if(t==='set'&&!sUnlocked())return pin(()=>{setOpen=Date.now()+300000;setTab('set')});tab=t;q='';render();scrollTo(0,0)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){setOpen=0;if(tab==='set'&&S.set.pin){tab='new';render()}}});
 function render(){
  $('#tabs').innerHTML=[['new','فاکتور جدید'],['arc','بایگانی'],['drg','داروها'],['set','تنظیمات']].map(x=>`<button class="${tab===x[0]?'on':''}" onclick="setTab('${x[0]}')"><svg viewBox="0 0 24 24">${IC[x[0]]}</svg>${x[1]}</button>`).join('');
  $('#sum').style.display=tab==='new'?'block':'none';({new:rNew,arc:rArc,drg:rDrg,set:rSet})[tab]()}
@@ -236,10 +238,12 @@ function rSet(){const s=S.set;$('#app').innerHTML=head('تنظیمات')+(isApp(
 function rest(){try{const o=JSON.parse($('#bk').value);if(!o.drugs||!o.arc)throw 0;ask('فاکتورهای پشتیبان به اطلاعات فعلی اضافه و داروها و تنظیمات جایگزین شود؟',async()=>{if(!canW())return;const ids=new Set(S.arc.map(a=>a.id));S.set=Object.assign(defSet(),o.set);S.drugs=o.drugs;putSet();putDrugs();for(const a of o.arc)if(!ids.has(a.id))await putInv(a);toast('بازیابی شد');render()})}catch(e){toast('متن پشتیبان معتبر نیست')}}
 /* ---------- lock (soft PIN) ---------- */
 const hs=s=>{let a=3735928559,b=1103547991;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)};
-function pin(cb){if(!S.set.pin)return cb();window._pc=cb;ov(`<h1>رمز لازم است</h1><input id="pn" type="password" inputmode="numeric" placeholder="رمز را وارد کنید"><div class="row" style="margin-top:12px"><button class="p" onclick="pinOk()">تأیید</button><button onclick="ov('')">انصراف</button></div>`);setTimeout(()=>$('#pn')&&$('#pn').focus(),60)}
-function pinOk(){const v=norm($('#pn').value).trim();if(hs('rx'+v)!==S.set.pin)return toast('رمز درست نیست');const f=window._pc;ov('');f()}
-function lockSheet(){pin(()=>ov(`<h1>قفل ویرایش و ابطال</h1><label>مهلت ویرایش (روز بعد از صدور؛ ۰ = بدون محدودیت)</label><input id="ld" inputmode="numeric" value="${+S.set.editDays||0}"><label>رمز جدید ${S.set.pin?'(خالی = بدون تغییر)':'(خالی = بدون رمز)'}</label><input id="lp" type="password" inputmode="numeric" placeholder="مثلاً ۴ تا ۶ رقم">
- <div class="mut" style="margin-top:8px">رمز برای ویرایش، ابطال و پاک کردن همهٔ فاکتورها لازم می‌شود. این قفل جلوی اشتباه و دستکاری ساده را می‌گیرد، نه کارشناس فنی. اگر رمز را فراموش کنید، باید از فایل پشتیبان قدیمی (بدون رمز) بازیابی کنید.</div>
+function pin(cb){if(!S.set.pin)return cb();window._pc=cb;ov(`<h1>رمز لازم است</h1><input id="pn" type="password" inputmode="numeric" placeholder="رمز را وارد کنید"><div class="row" style="margin-top:12px"><button class="p" onclick="pinOk()">تأیید</button><button onclick="ov('')">انصراف</button></div><button class="d" style="width:100%;margin-top:6px" onclick="forgotPin()">رمز را فراموش کرده‌ام</button>`);setTimeout(()=>$('#pn')&&$('#pn').focus(),60)}
+let _pf=0,_pu=0;
+function pinOk(){if(Date.now()<_pu)return toast('چند بار اشتباه زدید؛ یک دقیقه صبر کنید');const v=norm($('#pn').value).trim();if(hs('rx'+v)!==S.set.pin){if(++_pf>=5){_pu=Date.now()+60000;_pf=0}return toast('رمز درست نیست')}_pf=0;const f=window._pc;ov('');f()}
+function forgotPin(){ov(`<h1>فراموشی رمز</h1><div class="mut" style="line-height:1.9">اگر همگام‌سازی با GitHub فعال است:<br>۱) در GitHub مخزن <b>pharmacy-data</b> ← پوشهٔ <b>meta</b> ← فایل <b>settings.json</b> را باز کنید و مداد ویرایش را بزنید.<br>۲) جلوی <span dir="ltr">"pin":</span> هر چه نوشته پاک شود تا بماند <span dir="ltr">"pin":""</span><br>۳) عدد جلوی <span dir="ltr">"t":</span> را بکنید <span dir="ltr">9999999999999</span><br>۴) Commit بزنید. بعد برنامه را با اینترنت باز بگذارید تا همگام شود؛ رمز برداشته می‌شود.<br><br>اگر همگام‌سازی ندارید، تنها راه پاک کردن اطلاعات برنامه از تنظیمات گوشی است که فاکتورهای همین دستگاه را هم پاک می‌کند؛ فایل پشتیبان بدون رمز می‌تواند آن‌ها را برگرداند.</div><button style="width:100%;margin-top:12px" onclick="ov('')">بستن</button>`)}
+function lockSheet(){pinS(()=>ov(`<h1>قفل ویرایش و ابطال</h1><label>مهلت ویرایش (روز بعد از صدور؛ ۰ = بدون محدودیت)</label><input id="ld" inputmode="numeric" value="${+S.set.editDays||0}"><label>رمز جدید ${S.set.pin?'(خالی = بدون تغییر)':'(خالی = بدون رمز)'}</label><input id="lp" type="password" inputmode="numeric" placeholder="مثلاً ۴ تا ۶ رقم">
+ <div class="mut" style="margin-top:8px">رمز برای باز کردن «تنظیمات»، ویرایش، ابطال و پاک کردن همهٔ فاکتورها لازم می‌شود. بعد از ورود، تنظیمات ۵ دقیقه یا تا وقتی برنامه را ترک نکرده‌اید باز می‌ماند. این قفل جلوی اشتباه و دستکاری ساده را می‌گیرد، نه کارشناس فنی. اگر رمز را فراموش کنید، باید از فایل پشتیبان قدیمی (بدون رمز) بازیابی کنید.</div>
  <div class="row" style="margin-top:12px"><button class="p" onclick="saveLock()">ذخیره</button>${S.set.pin?`<button class="d" onclick="S.set.pin='';putSet();ov('');toast('رمز برداشته شد');rSet()">حذف رمز</button>`:''}<button onclick="ov('')">بستن</button></div>`))}
 function saveLock(){const d=parseInt(norm($('#ld').value));if(isNaN(d)||d<0)return toast('مهلت باید عدد (روز) باشد');const p=norm($('#lp').value).trim();if(p&&p.length<3)return toast('رمز حداقل ۳ کاراکتر باشد');S.set.editDays=d;if(p)S.set.pin=hs('rx'+p);putSet();ov('');toast('قفل ذخیره شد');rSet()}
 
@@ -321,7 +325,7 @@ async function syncNow(){if(!SC||syncing)return;if(!navigator.onLine)return setS
    saveSC()}
   for(const [f,tk] of [['drugs','drugsT'],['settings','setT']]){const p='meta/'+f+'.json',sha=remote[p];
    if(sha&&sha!==SC.sh[p]){const o=JSON.parse(await getRaw(p)),rt=o.t||0;
-    if(rt>(S[tk]||0)){if(f==='drugs')S.drugs=o.list;else S.set=Object.assign(defSet(),o.set);S[tk]=rt;delete SC.d[p];changed=true}else if((S[tk]||0)>rt)SC.d[p]=1;SC.sh[p]=sha}
+    const fut=rt>Date.now()+864e5;if(rt>(S[tk]||0)||fut){if(f==='drugs')S.drugs=o.list;else S.set=Object.assign(defSet(),o.set);S[tk]=fut?Date.now():rt;if(fut)SC.d[p]=1;else delete SC.d[p];changed=true}else if((S[tk]||0)>rt)SC.d[p]=1;SC.sh[p]=sha}
    if(!sha&&(S[tk]||0)>0)SC.d[p]=1;
    if(SC.d[p]){const res=await putF(p,JSON.stringify(f==='drugs'?{t:S[tk],list:S.drugs}:{t:S[tk],set:S.set}),sha);
     if(res.ok){SC.sh[p]=(await res.json()).content.sha;delete SC.d[p]}else if(res.status===409||res.status===422)SC.sh[p]=null;else throw new Error('E'+res.status)}
@@ -348,7 +352,7 @@ async function connect(){const repo=$('#sr').value.trim().replace(/^https?:\/\/g
  if(_first){S.drugsT=Date.now();S.setT=Date.now()}else{S.drugsT=0;S.setT=0}
  locSave();saveSC();ov('');toast('متصل شد؛ در حال همگام‌سازی…');render();syncNow()}
 function connStr(){return 'RXSYNC1:'+btoa(unescape(encodeURIComponent(JSON.stringify({r:SC.repo,t:SC.token}))))}
-function copyConn(){pin(()=>{copy(connStr());toast('اطلاعات اتصال کپی شد؛ مثل رمز نگه دارید و بعد از استفاده پاکش کنید')})}
+function copyConn(){pinS(()=>{copy(connStr());toast('اطلاعات اتصال کپی شد؛ مثل رمز نگه دارید و بعد از استفاده پاکش کنید')})}
 function fillConn(v,q){v=(v||'').trim();if(v.indexOf('RXSYNC1:')!==0)return false;try{const o=JSON.parse(decodeURIComponent(escape(atob(v.slice(8)))));if(!o.r||!o.t)throw 0;$('#sr').value=o.r;$('#st').value=o.t;setFirst(false);toast('اطلاعات اتصال وارد شد؛ فقط حرف دستگاه را بنویسید');const d=$('#sd');if(d)d.focus();return true}catch(e){if(!q)toast('اطلاعات اتصال معتبر نیست');return false}}
 async function pasteConn(){try{const t=await navigator.clipboard.readText();if(!fillConn(t))toast('در کلیپ‌بورد اطلاعات اتصال نیست')}catch(e){toast('اجازهٔ چسباندن نیست؛ متن را در کادر کنار بچسبانید')}}
 function unsync(){ask('اتصال همگام‌سازی قطع شود؟ اطلاعات همین دستگاه می‌ماند.',()=>{SC=null;try{localStorage.removeItem('rx_sync')}catch(e){}render()})}
