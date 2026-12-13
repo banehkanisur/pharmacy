@@ -220,7 +220,7 @@ async function pdf(id,size){const a=findA(id);if(!a)return;toast('در حال س
 function dlBackup(){dl(new Blob([JSON.stringify({set:S.set,drugs:S.drugs,arc:S.arc})],{type:'application/json'}),`پشتیبان-داروخانه-${today().replace(/\//g,'-')}.json`);S.lastBackup=Date.now();locSave();toast('فایل پشتیبان ذخیره شد')}
 function fileRest(i){const f=i.files[0];if(f)f.text().then(x=>{$('#bk').value=x;rest()})}
 /* ---------- drugs ---------- */
-function rDrg(){$('#app').innerHTML=head(`فهرست داروها · ${S.drugs.length} قلم`)+`<div class="row"><input placeholder="جستجوی دارو" value="${esc(q)}" oninput="q=this.value;drl()"><button class="p f0" onclick="editD(-1)">＋ جدید</button></div><div class="card" id="dl" style="margin-top:10px;padding:0 10px"></div>`;drl();if(q){const e=$('#app input');e.focus();e.setSelectionRange(q.length,q.length)}}
+function rDrg(){$('#app').innerHTML=head(`فهرست داروها · ${S.drugs.length} قلم`)+`<div class="row"><input placeholder="جستجوی دارو" value="${esc(q)}" oninput="q=this.value;drl()"><button class="p f0" onclick="editD(-1)">＋ جدید</button></div><button style="width:100%;margin-top:8px" onclick="$('#xf').click()">وارد کردن لیست از اکسل / CSV</button><input id="xf" type="file" accept=".xlsx,.xlsm,.csv,.txt" hidden onchange="impFile(this)"><div class="card" id="dl" style="margin-top:10px;padding:0 10px"></div>`;drl();if(q){const e=$('#app input');e.focus();e.setSelectionRange(q.length,q.length)}}
 function drl(){const r=match(S.drugs,q);$('#dl').innerHTML=`<div class="mut" style="padding:8px 0">نمایش ${r.length} از ${S.drugs.length} قلم</div>`+r.map(x=>`<div class="li ${x[0].p==null?'na':''}" onclick="editD(${x[1]})"><span>${esc(x[0].n)}<br><span class="mut">سازمان ${x[0].o}٪</span></span><span class="mut">${x[0].p==null?'ناموجود':fmt(x[0].p)}</span></div>`).join('')}
 function editD(i){const d=i<0?{n:'',p:'',o:80}:S.drugs[i];
  ov(`<h1>${i<0?'داروی جدید':'ویرایش دارو'}</h1><label>نام و دوز</label><input id="en" value="${esc(d.n)}"><div class="row"><div><label>قیمت واحد (خالی = ناموجود)</label><input id="ep" inputmode="numeric" value="${d.p==null?'':d.p}"></div><div><label>درصد سازمان</label><input id="eo" inputmode="decimal" value="${d.o}"></div></div>
@@ -356,6 +356,43 @@ function copyConn(){pinS(()=>{copy(connStr());toast('اطلاعات اتصال �
 function fillConn(v,q){v=(v||'').trim();if(v.indexOf('RXSYNC1:')!==0)return false;try{const o=JSON.parse(decodeURIComponent(escape(atob(v.slice(8)))));if(!o.r||!o.t)throw 0;$('#sr').value=o.r;$('#st').value=o.t;setFirst(false);toast('اطلاعات اتصال وارد شد؛ فقط حرف دستگاه را بنویسید');const d=$('#sd');if(d)d.focus();return true}catch(e){if(!q)toast('اطلاعات اتصال معتبر نیست');return false}}
 async function pasteConn(){try{const t=await navigator.clipboard.readText();if(!fillConn(t))toast('در کلیپ‌بورد اطلاعات اتصال نیست')}catch(e){toast('اجازهٔ چسباندن نیست؛ متن را در کادر کنار بچسبانید')}}
 function unsync(){ask('اتصال همگام‌سازی قطع شود؟ اطلاعات همین دستگاه می‌ماند.',()=>{SC=null;try{localStorage.removeItem('rx_sync')}catch(e){}render()})}
+
+/* ---------- import drug list (xlsx / csv) ---------- */
+const xu=s=>s.replace(/&#(\d+);/g,(m,d)=>String.fromCodePoint(+d)).replace(/&#x([0-9a-fA-F]+);/g,(m,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+const keyN=n=>norm(n).replace(/\s+/g,' ').trim();
+async function readXlsx(u8){const es=readZip(u8),dec=new TextDecoder(),rd=async n=>{const e=es.find(x=>x.name===n);return e?dec.decode(e.m===8?await inflate(e.d):e.d):''};
+ const ss=[];for(const m of(await rd('xl/sharedStrings.xml')).matchAll(/<si>([\s\S]*?)<\/si>/g))ss.push(xu([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join('')));
+ const wb=await rd('xl/workbook.xml'),rels=await rd('xl/_rels/workbook.xml.rels'),out=[];
+ for(const m of wb.matchAll(/<sheet [^>]*?name="([^"]*)"[^>]*?r:id="([^"]*)"/g)){const rm=rels.match(new RegExp('<Relationship [^>]*Id="'+m[2]+'"[^>]*>')),tg=rm&&rm[0].match(/Target="([^"]*)"/);if(tg)out.push({name:xu(m[1]),path:'xl/'+tg[1].replace(/^\/?(xl\/)?/,'')})}
+ return{sheets:out,ss,rd}}
+function sheetRows(xml,ss){const rows={};for(const rm0 of xml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)){const rn=(rm0[1].match(/(?:^|\s)r="(\d+)"/)||[])[1];if(!rn)continue;const rm=[0,rn,rm0[2]];const cells={};if(rm[2])for(const cm of rm[2].matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){const at=cm[1],ref=(at.match(/(?:^|\s)r="([A-Z]+)\d+"/)||[])[1],t=(at.match(/(?:^|\s)t="(\w+)"/)||[])[1],b=cm[2]||'';if(!ref)continue;let v=null;
+  if(t==='inlineStr')v=xu([...b.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join(''));
+  else{const vm=b.match(/<v>([\s\S]*?)<\/v>/);if(vm)v=t==='s'?ss[+vm[1]]:(t==='str'||t==='e'||t==='b')?xu(vm[1]):+vm[1]}
+  if(v!==null&&v!=='')cells[ref]=v}rows[+rm[1]]=cells}return rows}
+function csvRows(t){t=t.replace(/^\uFEFF/,'');const f=t.split(/\r?\n/)[0]||'',d=[',',';','\t'].sort((a,b)=>f.split(b).length-f.split(a).length)[0],rows={};
+ t.split(/\r?\n/).forEach((ln,i)=>{if(!ln.trim())return;const c=[];let cur='',q=false;for(const ch of ln){if(ch==='"')q=!q;else if(ch===d&&!q){c.push(cur);cur=''}else cur+=ch}c.push(cur);const o={};c.forEach((v,j)=>{v=v.trim();if(v!=='')o[String.fromCharCode(65+j)]=v});rows[i+1]=o});return rows}
+function pickDrugs(rows,sheetName){let nc,pc,oc,hr=0;
+ for(let r=1;r<=25;r++){const row=rows[r]||{};let a,b,c;for(const k in row){const v=row[k];if(typeof v!=='string'||v.length>40)continue;const t=norm(v);if(!a&&t.includes('نام'))a=k;else if(!b&&t.includes('قیمت'))b=k;else if(t.includes('درصد')&&!t.includes('بیمار')&&(!c||t.includes('سازمان')))c=k}if(a&&b&&c){nc=a;pc=b;oc=c;hr=r;break}}
+ if(!nc||!pc||!oc){if(/دارو/.test(sheetName||'')){nc='B';pc='C';oc='D';hr=5}else return null}
+ const out=[],num=v=>{if(v==null)return null;if(typeof v==='number')return v;const x=norm(v).replace(/[,٬\s%]/g,'');return /^\d+(\.\d+)?$/.test(x)?+x:NaN};
+ for(const r of Object.keys(rows).map(Number).sort((a,b)=>a-b)){if(r<=hr)continue;const row=rows[r],n=row[nc];if(typeof n!=='string'||!n.trim())continue;
+  const p=num(row[pc]),o=num(row[oc]);out.push({n:n.trim(),p:(p==null||isNaN(p))?null:p,o:(o==null||isNaN(o))?null:o})}
+ const mx=Math.max(0,...out.map(x=>x.o||0));if(out.length&&mx>0&&mx<=1)out.forEach(x=>{if(x.o!=null)x.o=Math.round(x.o*10000)/100});
+ return out}
+async function parseDrugFile(u8,name){if(/\.(csv|txt)$/i.test(name)){const l=pickDrugs(csvRows(new TextDecoder().decode(u8)),'');if(l&&l.length)return l;throw 0}
+ const x=await readXlsx(u8),order=x.sheets.slice().sort((a,b)=>(/دارو/.test(b.name)?1:0)-(/دارو/.test(a.name)?1:0));
+ for(const sh of order){if(sh.name==='کمکی')continue;const l=pickDrugs(sheetRows(await x.rd(sh.path),x.ss),sh.name);if(l&&l.length)return l}throw 0}
+let _imp=null;
+async function impFile(inp){const f=inp.files[0];inp.value='';if(!f)return;toast('در حال خواندن فایل…');
+ try{const l=await parseDrugFile(new Uint8Array(await f.arrayBuffer()),f.name);_imp=l;const idx=new Map(S.drugs.map((d,i)=>[keyN(d.n),i]));let up=[],nw=0,same=0;
+  for(const r of l){const i=idx.get(keyN(r.n));if(i==null)nw++;else{const d=S.drugs[i],no=r.o==null?d.o:r.o;if(d.p!==r.p||d.o!==no)up.push([d,r,no]);else same++}}
+  const miss=S.drugs.length-(l.length-nw);
+  ov(`<h1>وارد کردن لیست داروها</h1><div class="card"><div>${l.length} دارو در فایل خوانده شد.</div><div class="nums"><span>تغییر قیمت یا درصد<b>${up.length}</b></span><span>داروی جدید<b>${nw}</b></span><span>بدون تغییر<b>${same}</b></span></div><div class="mut" style="margin-top:8px">${miss>0?miss+' داروی فعلی در فایل نیست و همان‌طور می‌ماند.':''}</div></div>
+  ${up.length?`<div class="card mut"><b>نمونهٔ تغییرها</b>${up.slice(0,6).map(x=>`<div style="margin-top:6px">${esc(x[0].n)}<br>قیمت ${x[0].p==null?'ناموجود':fmt(x[0].p)} ← ${x[1].p==null?'ناموجود':fmt(x[1].p)} · سازمان ${x[0].o}٪ ← ${x[2]}٪</div>`).join('')}</div>`:''}
+  <div class="row"><button class="p" onclick="doImp()">اعمال تغییرات</button><button onclick="ov('')">انصراف</button></div>`)}
+ catch(e){toast('ستون‌های «نام»، «قیمت» و «درصد سازمان» در فایل پیدا نشد')}}
+function doImp(){const idx=new Map(S.drugs.map((d,i)=>[keyN(d.n),i]));let n=0;for(const r of _imp||[]){const i=idx.get(keyN(r.n));if(i==null){S.drugs.push({n:r.n,p:r.p,o:r.o==null?0:r.o});idx.set(keyN(r.n),S.drugs.length-1);n++}else{const d=S.drugs[i],no=r.o==null?d.o:r.o;if(d.p!==r.p||d.o!==no){d.p=r.p;d.o=no;n++}}}
+ _imp=null;putDrugs();ov('');toast(n+' مورد به‌روز شد');rDrg()}
 
 function ov(h){$('#ov').innerHTML=h?`<div class="sheet" onclick="if(event.target===this)ov('')"><div>${h}</div></div>`:''}
 function ask(m,f){window._f=f;ov(`<p>${esc(m)}</p><div class="row"><button class="p" onclick="ov('');_f()">بله</button><button onclick="ov('')">انصراف</button></div>`)}
