@@ -174,8 +174,14 @@ function loadEdit(a){D={date:a.date,patient:a.patient,nid:a.nid||'',def:'بیم�
 function voidA(id){pin(()=>voidSheet(id))}
 function voidSheet(id){ov(`<h1>ابطال فاکتور ${id}</h1><div class="mut">فاکتور باطل‌شده حذف نمی‌شود؛ شماره‌اش می‌ماند و در جمع فروش حساب نمی‌شود. این کار قابل بازگشت نیست.</div><label>دلیل ابطال</label><input id="vr" placeholder="مثلاً: اشتباه در ثبت دارو"><div class="row" style="margin-top:12px"><button class="d" onclick="doVoid('${id}')">ابطال فاکتور</button><button onclick="view('${id}')">انصراف</button></div>`)}
 function doVoid(id){const o=findA(id),r=$('#vr').value.trim();if(!o)return;if(r.length<3)return toast('دلیل ابطال را بنویسید');if(!canW())return;const a=JSON.parse(JSON.stringify(o));a.void={ts:Date.now(),reason:r};_last=a;putInv(a);ov('');render();view(id)}
-function clearAll(){pin(clearAll2)}
-function clearAll2(){if(SC)return toast('با همگام‌سازی فعال، پاک کردن همهٔ فاکتورها ممکن نیست');ask('همهٔ فاکتورها برای همیشه پاک می‌شوند و شماره‌گذاری از ۱ شروع می‌شود. ادامه؟',()=>ask('مطمئن هستید؟ پیشنهاد می‌شود اول از «دانلود فایل پشتیبان» پشتیبان بگیرید.',async()=>{if(!canW())return;for(const a of S.arc.slice())await rmInv(a.id);S.arc=[];try{locSave()}catch(e){}toast('همهٔ فاکتورها پاک شد');render()}))}
+function clearAll(){if(!S.set.pin){ov(`<h1>ابتدا رمز بگذارید</h1><div class="mut">برای حذف همهٔ فاکتورها باید رمز تنظیم شده باشد تا فقط کسی که رمز را می‌داند بتواند آن‌ها را پاک کند.</div><div class="row" style="margin-top:12px"><button class="p" onclick="lockSheet()">تنظیم رمز</button><button onclick="ov('')">بستن</button></div>`);return}pin(clearAll2)}
+function clearAll2(){if(SC&&!navigator.onLine)return toast('برای حذف همگام‌شده باید اینترنت وصل باشد');
+ ov(`<h1>حذف همهٔ فاکتورها</h1><div class="st w">${S.arc.length} فاکتور${SC?' روی همهٔ دستگاه‌های متصل (حتی فاکتورهای همگام‌نشده)':''} برای همیشه پاک می‌شود و شماره‌گذاری از ۱ شروع می‌شود. قبل از حذف یک فایل پشتیبان خودکار دانلود می‌شود.</div><label>برای تأیید، کلمهٔ «حذف» را بنویسید</label><input id="dw" placeholder="حذف"><div class="row" style="margin-top:12px"><button class="d" onclick="doClear()">حذف همهٔ فاکتورها</button><button onclick="ov('')">انصراف</button></div>`)}
+async function doClear(){if(norm($('#dw').value).trim()!=='حذف')return toast('کلمهٔ «حذف» را بنویسید');
+ try{dlBackup()}catch(e){}
+ const t=Date.now();for(const a of S.arc.slice())await rmInv(a.id);S.arc=[];S.resetT=t;D=newD();dsave();locSave();
+ if(SC){SC.rp=t;Object.keys(SC.d).forEach(p=>{if(/^invoices\//.test(p))delete SC.d[p]});saveSC()}
+ ov('');toast('همهٔ فاکتورها حذف شد');render();if(SC)syncNow()}
 /* ---------- PDF ---------- */
 async function makePdf(a,size){
  const W=1240,H=1754,R=1170,L=70,F='Tahoma,"Segoe UI",Roboto,sans-serif',st=S.set,pages=[],K={pri:'#1f4e5f',soft:'#e7f0ef',tx:'#1b2a2f',mut:'#6d7e83',gold:'#b8893a',ln:'#d8e2e3',fr:'#fbeed6'};
@@ -234,7 +240,7 @@ function rSet(){const s=S.set;$('#app').innerHTML=head('تنظیمات')+(isApp(
  <div class="card"><b>قفل ویرایش و ابطال</b><div class="mut">${S.set.pin?'رمز فعال است':'رمز تنظیم نشده'} · مهلت ویرایش: ${+S.set.editDays>0?S.set.editDays+' روز بعد از صدور':'بدون محدودیت'}</div><button style="width:100%;margin-top:8px" onclick="lockSheet()">تنظیم قفل و مهلت ویرایش</button></div>
  <div class="card"><b>پشتیبان‌گیری</b><div class="mut">اطلاعات فقط روی همین دستگاه ذخیره می‌شود. برای استفاده روی دستگاه دیگر: اینجا «دانلود فایل پشتیبان» را بزنید، فایل را به دستگاه دیگر بفرستید و آنجا «بازیابی از فایل» را انتخاب کنید. هفته‌ای یک بار هم پشتیبان بگیرید.</div>
  <div class="row" style="margin:8px 0"><button class="p" onclick="dlBackup()">دانلود فایل پشتیبان</button><button onclick="$('#bf').click()">بازیابی از فایل</button></div><button class="p" style="width:100%;margin-bottom:8px" onclick="xlsxOut()">دانلود اکسل (برای ادامهٔ کار در Excel)</button><input id="bf" type="file" accept=".json,application/json" hidden onchange="fileRest(this)"><div class="row" style="margin:8px 0"><button onclick="copy(JSON.stringify({set:S.set,drugs:S.drugs,arc:S.arc}))">کپی متن پشتیبان</button><button onclick="rest()">بازیابی از متن</button></div><textarea id="bk" placeholder="برای بازیابی، متن پشتیبان را اینجا بچسبانید"></textarea></div>
- <div class="card"><button class="d" onclick="ask('فهرست داروها به فهرست اولیهٔ فایل اکسل برگردد؟ تغییرات قیمت از بین می‌رود.',()=>{if(!canW())return;S.drugs=base();putDrugs();toast('انجام شد')})">بازگشت فهرست داروها به حالت اولیه</button></div><div class="card"><div class="mut">فقط برای شروع کار بعد از آزمایش برنامه. بعد از شروع فروش واقعی، فاکتور را حذف نکنید؛ از «ابطال» استفاده کنید.</div><button class="d" style="width:100%" onclick="clearAll()">پاک کردن همهٔ فاکتورها و شروع از شمارهٔ ۱</button></div>`}
+ <div class="card"><button class="d" onclick="ask('فهرست داروها به فهرست اولیهٔ فایل اکسل برگردد؟ تغییرات قیمت از بین می‌رود.',()=>{if(!canW())return;S.drugs=base();putDrugs();toast('انجام شد')})">بازگشت فهرست داروها به حالت اولیه</button></div><div class="card"><div class="mut">همهٔ فاکتورها از همهٔ دستگاه‌ها پاک می‌شود و شماره‌گذاری از ۱ شروع می‌شود. حذف فقط با رمز ممکن است و قبلش یک فایل پشتیبان خودکار دانلود می‌شود. برای اصلاح یک فاکتور از «ابطال» استفاده کنید.</div><button class="d" style="width:100%" onclick="clearAll()">حذف همهٔ فاکتورها (با رمز)</button></div>`}
 function rest(){try{const o=JSON.parse($('#bk').value);if(!o.drugs||!o.arc)throw 0;ask('فاکتورهای پشتیبان به اطلاعات فعلی اضافه و داروها و تنظیمات جایگزین شود؟',async()=>{if(!canW())return;const ids=new Set(S.arc.map(a=>a.id));S.set=Object.assign(defSet(),o.set);S.drugs=o.drugs;putSet();putDrugs();for(const a of o.arc)if(!ids.has(a.id))await putInv(a);toast('بازیابی شد');render()})}catch(e){toast('متن پشتیبان معتبر نیست')}}
 /* ---------- lock (soft PIN) ---------- */
 const hs=s=>{let a=3735928559,b=1103547991;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)};
@@ -311,6 +317,12 @@ async function syncNow(){if(!SC||syncing)return;if(!navigator.onLine)return setS
   if(!SC.br){const r=await gh('');if(!r.ok)throw new Error(r.status===404||r.status===401?'مخزن یا توکن درست نیست':'E'+r.status);SC.br=(await r.json()).default_branch;saveSC()}
   const tr=await gh('/git/trees/'+SC.br+'?recursive=1');if(!tr.ok)throw new Error(tr.status===401||tr.status===403?'توکن معتبر نیست':'E'+tr.status);
   const remote={};(await tr.json()).tree.forEach(t=>{if(t.type==='blob')remote[t.path]=t.sha});
+  if(SC.rp){const t=SC.rp;
+   for(const p of Object.keys(remote))if(/^invoices\/.+\.json$/.test(p)){const r1=await putF(p,JSON.stringify({v:1,inv:[]}),remote[p]);if(!r1.ok)throw new Error('E'+r1.status);const j1=await r1.json();SC.sh[p]=j1.content.sha;remote[p]=j1.content.sha;delete SC.d[p]}
+   const rp='meta/reset.json',r2=await putF(rp,JSON.stringify({t}),remote[rp]);if(!r2.ok)throw new Error('E'+r2.status);const j2=await r2.json();SC.sh[rp]=j2.content.sha;remote[rp]=j2.content.sha;SC.rp=0;saveSC()}
+  const rr='meta/reset.json';
+  if(remote[rr]&&remote[rr]!==SC.sh[rr]){const t=(JSON.parse(await getRaw(rr)).t)||0;SC.sh[rr]=remote[rr];
+   if(t>(S.resetT||0)){S.arc=S.arc.filter(a=>(a.ts||0)>t);S.resetT=t;Object.keys(SC.d).forEach(p=>{if(/^invoices\//.test(p))delete SC.d[p]});if(D.editId&&!findA(D.editId)){D=newD();dsave()}changed=true}saveSC()}
   const keys=new Set(S.arc.map(shardOf));Object.keys(remote).forEach(p=>{const m=p.match(/^invoices\/(.+)\.json$/);if(m)keys.add(m[1])});
   for(const k of keys){const p='invoices/'+k+'.json';
    for(let n=0;n<4;n++){const sha=remote[p];
