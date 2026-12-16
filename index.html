@@ -105,7 +105,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function render(){
  $('#tabs').innerHTML=[['new','فاکتور جدید'],['arc','بایگانی'],['drg','داروها'],['inf','اطلاعات دارو'],['set','تنظیمات']].map(x=>`<button class="${tab===x[0]?'on':''}" onclick="setTab('${x[0]}')"><svg viewBox="0 0 24 24">${IC[x[0]]}</svg>${x[1]}</button>`).join('');
  $('#sum').style.display=tab==='new'?'block':'none';({new:rNew,arc:rArc,drg:rDrg,inf:rInf,set:rSet})[tab]()}
-const head=t=>`<div class="brand"><div><b>${esc(S.set.name)}</b><small>${t}</small></div><span id="syn">${status()}</span></div>`;
+const dsk=()=>{try{return Math.min(screen.width,screen.height)<=600&&innerWidth>700}catch(e){return false}};
+const head=t=>`<div class="brand"><div><b>${esc(S.set.name)}</b><small>${t}</small></div><span id="syn">${status()}</span></div>${dsk()?'<div class="st w" style="line-height:1.9">⚠ مرورگر روی حالت «Desktop site» است و صفحه کوچک دیده می‌شود. از منوی Chrome تیک Desktop site را بردارید.</div>':''}`;
 /* ---------- new invoice ---------- */
 function rNew(){
  $('#app').innerHTML=head((D.editId?'ویرایش فاکتور شمارهٔ ':'فاکتور شمارهٔ ')+'<span id="no">'+(D.editId||nextNo())+'</span>')+`<div id="stt"></div>${D.editId?'<div class="st w">در حال ویرایش فاکتور ثبت‌شده؛ با ذخیره، نسخهٔ قبلی در «سابقهٔ ویرایش» نگه داشته می‌شود.</div>':''}
@@ -237,7 +238,7 @@ function saveD(i){if(!canW())return;const n=$('#en').value.trim(),pv=norm($('#ep
 /* ---------- settings ---------- */
 function rSet(){const s=S.set;$('#app').innerHTML=head('تنظیمات')+(isApp()?'':`<div class="card"><b>نصب برنامه</b><div class="mut">برنامه را روی صفحهٔ اصلی گوشی نصب کنید تا مثل یک اپ و بدون اینترنت باز شود.</div><button class="p" style="width:100%;margin-top:8px" onclick="inst()">نصب برنامه</button></div>`)+`<div class="card"><b>اطلاعات داروخانه (روی فاکتور و PDF)</b>
  ${[['name','نام داروخانه'],['addr','آدرس'],['tel','تلفن'],['foot','توضیح پایین فاکتور']].map(f=>`<label>${f[1]}</label><input value="${esc(s[f[0]])}" oninput="S.set.${f[0]}=this.value;putSet()">`).join('')}</div>
- ${SC?`<div class="card"><b>همگام‌سازی بین دستگاه‌ها</b><div class="mut">متصل به <span dir="ltr">${esc(SC.repo)}</span> · حرف دستگاه: <b>${esc(SC.dev)}</b><br>${esc(syncSt)}${SC.last?' · '+fmtT(SC.last):''}</div><div class="row" style="margin-top:8px"><button class="p" onclick="syncNow()">همگام‌سازی الان</button><button class="d" onclick="unsync()">قطع اتصال</button></div><button style="width:100%;margin-top:8px" onclick="copyConn()">کپی اطلاعات اتصال (برای دستگاه دیگر)</button></div>`:`<div class="card"><b>همگام‌سازی بین دستگاه‌ها</b><div class="mut">فاکتورها، داروها و تنظیمات روی چند دستگاه یکسان شود؛ بدون اینترنت هم کار می‌کند و بعداً خودکار همگام می‌شود.</div><button class="p" style="width:100%;margin-top:8px" onclick="syncSheet()">فعال‌سازی همگام‌سازی</button></div>`}
+ ${SC?`<div class="card"><b>همگام‌سازی بین دستگاه‌ها</b><div class="mut">متصل به <span dir="ltr">${esc(SC.repo)}</span> · حرف دستگاه: <b>${esc(SC.dev)}</b><br>${esc(syncSt)}${SC.last?' · '+fmtT(SC.last):''}</div><div class="row" style="margin-top:8px"><button class="p" onclick="syncNow()">همگام‌سازی الان</button><button class="d" onclick="unsync()">قطع اتصال</button></div><button class="p" style="width:100%;margin-top:8px" onclick="showQR()">نمایش کد QR برای دستگاه دیگر</button><button style="width:100%;margin-top:8px" onclick="copyConn()">یا کپی متن اتصال</button></div>`:`<div class="card"><b>همگام‌سازی بین دستگاه‌ها</b><div class="mut">فاکتورها، داروها و تنظیمات روی چند دستگاه یکسان شود؛ بدون اینترنت هم کار می‌کند و بعداً خودکار همگام می‌شود.</div><button class="p" style="width:100%;margin-top:8px" onclick="syncSheet()">فعال‌سازی همگام‌سازی</button></div>`}
  <div class="card"><b>قفل ویرایش و ابطال</b><div class="mut">${S.set.pin?'رمز فعال است':'رمز تنظیم نشده'} · مهلت ویرایش: ${+S.set.editDays>0?S.set.editDays+' روز بعد از صدور':'بدون محدودیت'}</div><button style="width:100%;margin-top:8px" onclick="lockSheet()">تنظیم قفل و مهلت ویرایش</button></div>
  <div class="card"><b>پشتیبان‌گیری</b><div class="mut">اطلاعات فقط روی همین دستگاه ذخیره می‌شود. برای استفاده روی دستگاه دیگر: اینجا «دانلود فایل پشتیبان» را بزنید، فایل را به دستگاه دیگر بفرستید و آنجا «بازیابی از فایل» را انتخاب کنید. هفته‌ای یک بار هم پشتیبان بگیرید.</div>
  <div class="row" style="margin:8px 0"><button class="p" onclick="dlBackup()">دانلود فایل پشتیبان</button><button onclick="$('#bf').click()">بازیابی از فایل</button></div><button class="p" style="width:100%;margin-bottom:8px" onclick="xlsxOut()">دانلود اکسل (برای ادامهٔ کار در Excel)</button><input id="bf" type="file" accept=".json,application/json" hidden onchange="fileRest(this)"><div class="row" style="margin:8px 0"><button onclick="copy(JSON.stringify({set:S.set,drugs:S.drugs,arc:S.arc}))">کپی متن پشتیبان</button><button onclick="rest()">بازیابی از متن</button></div><textarea id="bk" placeholder="برای بازیابی، متن پشتیبان را اینجا بچسبانید"></textarea></div>
@@ -350,7 +351,8 @@ async function syncNow(){if(!SC||syncing)return;if(!navigator.onLine)return setS
 let _first=true;
 function setFirst(v){_first=v;$('#m1').className=v?'on':'';$('#m2').className=v?'':'on';$('#mt').textContent=v?'اطلاعات این دستگاه (فاکتورها، داروها و تنظیمات) به مخزن فرستاده می‌شود.':'فهرست داروها و تنظیمات از مخزن گرفته می‌شود و فاکتورهای همین دستگاه هم به مخزن اضافه می‌شود.'}
 function syncSheet(){_first=true;ov(`<h1>فعال‌سازی همگام‌سازی</h1><div class="mut">اول در GitHub یک مخزن خصوصی (Private) با فایل README بسازید و یک توکن با دسترسی «Contents: Read and write» فقط برای همان مخزن بگیرید.</div>
- <label>اطلاعات اتصال کپی‌شده از دستگاه دیگر (اختیاری)</label><div class="row"><input id="sc" dir="ltr" autocapitalize="none" placeholder="RXSYNC1:..." oninput="fillConn(this.value,1)"><button class="f0" onclick="pasteConn()">چسباندن</button></div>
+ <button class="p" style="width:100%;margin-top:8px" onclick="scanQR()">اسکن کد QR با دوربین</button>
+ <label>یا اطلاعات اتصال کپی‌شده (اختیاری)</label><div class="row"><input id="sc" dir="ltr" autocapitalize="none" placeholder="RXSYNC1:..." oninput="fillConn(this.value,1)"><button class="f0" onclick="pasteConn()">چسباندن</button></div>
  <label>نام مخزن (مثل banehkanisur/pharmacy-data)</label><input id="sr" dir="ltr" autocapitalize="none" placeholder="نام‌کاربری/pharmacy-data">
  <label>توکن</label><input id="st" type="password" dir="ltr" autocapitalize="none" placeholder="github_pat_...">
  <label>حرف این دستگاه (یک حرف انگلیسی؛ برای هر دستگاه متفاوت: A، B، …)</label><input id="sd" dir="ltr" maxlength="1" placeholder="A">
@@ -366,7 +368,7 @@ async function connect(){const repo=$('#sr').value.trim().replace(/^https?:\/\/g
  locSave();saveSC();ov('');toast('متصل شد؛ در حال همگام‌سازی…');render();syncNow()}
 function connStr(){return 'RXSYNC1:'+btoa(unescape(encodeURIComponent(JSON.stringify({r:SC.repo,t:SC.token}))))}
 function copyConn(){pinS(()=>{copy(connStr());toast('اطلاعات اتصال کپی شد؛ مثل رمز نگه دارید و بعد از استفاده پاکش کنید')})}
-function fillConn(v,q){v=(v||'').trim();if(v.indexOf('RXSYNC1:')!==0)return false;try{const o=JSON.parse(decodeURIComponent(escape(atob(v.slice(8)))));if(!o.r||!o.t)throw 0;$('#sr').value=o.r;$('#st').value=o.t;setFirst(false);toast('اطلاعات اتصال وارد شد؛ فقط حرف دستگاه را بنویسید');const d=$('#sd');if(d)d.focus();return true}catch(e){if(!q)toast('اطلاعات اتصال معتبر نیست');return false}}
+function fillConn(v,q){v=(v||'').trim();let o=null;try{if(v.indexOf('RXSYNC1:')===0)o=JSON.parse(decodeURIComponent(escape(atob(v.slice(8)))));else if(v.indexOf('RXSYNC2:')===0){const p=v.slice(8).split('|');o={r:p[0],t:p[1]}}else return false;if(!o||!o.r||!o.t)throw 0;$('#sr').value=o.r;$('#st').value=o.t;setFirst(false);toast('اطلاعات اتصال وارد شد؛ فقط حرف دستگاه را بنویسید');const d=$('#sd');if(d)d.focus();return true}catch(e){if(!q)toast('اطلاعات اتصال معتبر نیست');return false}}
 async function pasteConn(){try{const t=await navigator.clipboard.readText();if(!fillConn(t))toast('در کلیپ‌بورد اطلاعات اتصال نیست')}catch(e){toast('اجازهٔ چسباندن نیست؛ متن را در کادر کنار بچسبانید')}}
 function unsync(){ask('اتصال همگام‌سازی قطع شود؟ اطلاعات همین دستگاه می‌ماند.',()=>{SC=null;try{localStorage.removeItem('rx_sync')}catch(e){}render()})}
 
@@ -608,6 +610,46 @@ function infl(){const ws=norm(q).split(/\s+/).filter(Boolean).map(nz),G=new Map(
  const html=[...G.entries()].sort((a,b)=>INFO[a[0]].t.localeCompare(INFO[b[0]].t,'fa')).map(([g,l])=>{const e=INFO[g],tips=[...new Set(l.map(d=>formTip(d.n)).filter(Boolean))];
   return `<details class="card"><summary>${esc(e.t)} <span class="mut">· ${l.length} قلم</span></summary><div class="inf">${sec('برای چه بیماری‌ای؟',e.u)}${sec('نحوه مصرف',e.h)}${sec('عوارض شایع',e.s)}${sec('هشدار و ممنوعیت',e.w)}${tips.length?`<b>نکتهٔ شکل دارو</b>${tips.map(t=>`<p>${esc(t)}</p>`).join('')}`:''}<b>اشکال موجود در فهرست شما</b>${l.map(d=>`<div class="li" style="cursor:default"><span>${esc(d.n)}</span>${av(d)}</div>`).join('')}</div></details>`}).join('');
  $('#il').innerHTML=`<div class="mut" style="margin-bottom:6px">${G.size} گروه دارویی</div>`+(html||(N.length?'':'<div class="mut" style="text-align:center;padding:16px">موردی پیدا نشد</div>'))+(N.length?`<div class="card"><b>بدون اطلاعات ثبت‌شده</b>${N.map(d=>`<div class="li" style="cursor:default"><span>${esc(d.n)}</span>${av(d)}</div>`).join('')}</div>`:'')}
+
+/* ---------- QR code (encoder + camera scan) ---------- */
+const QV=[0,[7,1,19,0,0],[10,1,34,0,0],[15,1,55,0,0],[20,1,80,0,0],[26,1,108,0,0],[18,2,68,0,0],[20,2,78,0,0],[24,2,97,0,0],[30,2,116,0,0],[18,2,68,2,69],[20,4,81,0,0],[24,2,92,2,93],[26,4,107,0,0],[30,3,115,1,116]];
+const QA=[0,[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66]];
+const GE=[],GL=[];(()=>{let x=1;for(let i=0;i<255;i++){GE[i]=x;GL[x]=i;x<<=1;if(x&256)x^=0x11D}for(let i=255;i<512;i++)GE[i]=GE[i-255]})();
+function qrRS(d,n){let g=[1];for(let i=0;i<n;i++){const h=new Array(g.length+1).fill(0);for(let j=0;j<g.length;j++){h[j]^=g[j];if(g[j])h[j+1]^=GE[GL[g[j]]+i]}g=h}
+ const r=d.concat(new Array(n).fill(0));for(let i=0;i<d.length;i++){const c=r[i];if(c)for(let j=0;j<g.length;j++)if(g[j])r[i+j]^=GE[GL[g[j]]+GL[c]]}return r.slice(d.length)}
+function qrMatrix(text){const by=[...new TextEncoder().encode(text)];let ver=0;
+ for(let v=1;v<=14;v++){const t=QV[v];if(4+(v<10?8:16)+8*by.length<=8*(t[1]*t[2]+t[3]*t[4])){ver=v;break}}if(!ver)throw new Error('qr too long');
+ const [ec,n1,d1,n2,d2]=QV[ver],dc=n1*d1+n2*d2,bb=[],put=(v,n)=>{for(let i=n-1;i>=0;i--)bb.push((v>>>i)&1)};
+ put(4,4);put(by.length,ver<10?8:16);by.forEach(b=>put(b,8));put(0,Math.min(4,dc*8-bb.length));while(bb.length%8)bb.push(0);for(let p=0;bb.length<dc*8;p^=1)put(p?0x11:0xEC,8);
+ const data=[];for(let i=0;i<bb.length;i+=8)data.push(parseInt(bb.slice(i,i+8).join(''),2));
+ const blocks=[];let o=0;for(let i=0;i<n1+n2;i++){const d=i<n1?d1:d2;blocks.push(data.slice(o,o+d));o+=d}
+ const ecs=blocks.map(b=>qrRS(b,ec)),cw=[];for(let i=0;i<Math.max(d1,d2);i++)blocks.forEach(b=>{if(i<b.length)cw.push(b[i])});for(let i=0;i<ec;i++)ecs.forEach(e=>cw.push(e[i]));
+ const n=17+4*ver,M=Array.from({length:n},()=>new Array(n).fill(false)),F=Array.from({length:n},()=>new Array(n).fill(false)),sf=(x,y,v)=>{M[y][x]=v;F[y][x]=true};
+ const fp=(r,c)=>{for(let dy=-1;dy<=7;dy++)for(let dx=-1;dx<=7;dx++){const y=r+dy,x=c+dx;if(y<0||y>=n||x<0||x>=n)continue;const i7=dy>=0&&dy<=6&&dx>=0&&dx<=6;sf(x,y,i7&&(dy===0||dy===6||dx===0||dx===6||(dy>=2&&dy<=4&&dx>=2&&dx<=4)))}};
+ fp(0,0);fp(0,n-7);fp(n-7,0);for(let i=8;i<n-8;i++){sf(i,6,i%2===0);sf(6,i,i%2===0)}
+ const ap=QA[ver];for(const r of ap)for(const c of ap){if((r===6&&c===6)||(r===6&&c===n-7)||(r===n-7&&c===6))continue;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)sf(c+dx,r+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1)}
+ for(let i=0;i<9;i++){if(!F[8][i])sf(i,8,false);if(!F[i][8])sf(8,i,false)}for(let i=0;i<8;i++){sf(n-1-i,8,false);sf(8,n-1-i,false)}sf(8,n-8,true);
+ if(ver>=7){let r=ver;for(let i=0;i<12;i++)r=(r<<1)^((r>>>11)*0x1F25);const bits=(ver<<12)|r;for(let i=0;i<18;i++){const bt=((bits>>i)&1)===1,a=n-11+i%3,b=Math.floor(i/3);sf(a,b,bt);sf(b,a,bt)}}
+ let k=0;for(let right=n-1;right>=1;right-=2){if(right===6)right=5;for(let vert=0;vert<n;vert++)for(let j=0;j<2;j++){const x=right-j,y=((right+1)&2)===0?n-1-vert:vert;if(!F[y][x]&&k<cw.length*8){M[y][x]=((cw[k>>>3]>>>(7-(k&7)))&1)===1;k++}}}
+ const MK=[(x,y)=>(x+y)%2===0,(x,y)=>y%2===0,(x,y)=>x%3===0,(x,y)=>(x+y)%3===0,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2===0,(x,y)=>x*y%2+x*y%3===0,(x,y)=>(x*y%2+x*y%3)%2===0,(x,y)=>((x+y)%2+x*y%3)%2===0];
+ const build=m=>{const A=M.map(r=>r.slice());for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(!F[y][x]&&MK[m](x,y))A[y][x]=!A[y][x];
+  const d=(1<<3)|m;let r=d;for(let i=0;i<10;i++)r=(r<<1)^((r>>>9)*0x537);const bits=((d<<10)|r)^0x5412,g=i=>((bits>>i)&1)===1,s=(x,y,v)=>{A[y][x]=v};
+  for(let i=0;i<=5;i++)s(8,i,g(i));s(8,7,g(6));s(8,8,g(7));s(7,8,g(8));for(let i=9;i<15;i++)s(14-i,8,g(i));
+  for(let i=0;i<8;i++)s(n-1-i,8,g(i));for(let i=8;i<15;i++)s(8,n-15+i,g(i));s(8,n-8,true);return A};
+ const pen=A=>{let p=0;const lines=[];for(let i=0;i<n;i++){lines.push(A[i].map(v=>v?1:0));lines.push(A.map(r=>r[i]?1:0))}
+  for(const L of lines){let run=1;for(let i=1;i<=n;i++){if(i<n&&L[i]===L[i-1])run++;else{if(run>=5)p+=3+run-5;run=1}}const s=L.join('');for(const pt of['10111010000','00001011101']){let at=-1;while((at=s.indexOf(pt,at+1))>=0)p+=40}}
+  for(let y=0;y<n-1;y++)for(let x=0;x<n-1;x++){const v=A[y][x];if(v===A[y][x+1]&&v===A[y+1][x]&&v===A[y+1][x+1])p+=3}
+  let dk=0;A.forEach(r=>r.forEach(v=>{if(v)dk++}));p+=(Math.ceil(Math.abs(dk*20-n*n*10)/(n*n))-1)*10;return p};
+ let best=null,bp=1e9;for(let m=0;m<8;m++){const A=build(m),p=pen(A);if(p<bp){bp=p;best=A}}return best}
+function qrDraw(cv,A){const n=A.length,s=Math.max(4,Math.floor(300/(n+8))),z=(n+8)*s;cv.width=cv.height=z;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,z,z);c.fillStyle='#000';A.forEach((r,y)=>r.forEach((v,x)=>{if(v)c.fillRect((x+4)*s,(y+4)*s,s,s)}));cv.style.width='min(100%,320px)';cv.style.height='auto';cv.style.imageRendering='pixelated'}
+function showQR(){pinS(()=>{const m=qrMatrix('RXSYNC2:'+SC.repo+'|'+SC.token);ov(`<h1>کد QR اتصال</h1><div class="mut" style="line-height:1.8">در دستگاه دیگر: تنظیمات ← فعال‌سازی همگام‌سازی ← «اسکن کد QR». این کد شامل توکن است؛ فقط جلوی دستگاه خودتان نشان دهید. بعد از یک دقیقه بسته می‌شود.</div><div style="text-align:center;margin:12px 0"><canvas id="qrc" style="border-radius:12px"></canvas></div><button style="width:100%" onclick="ov('')">بستن</button>`);qrDraw($('#qrc'),m);clearTimeout(window._qt);window._qt=setTimeout(()=>{if($('#qrc'))ov('')},60000)})}
+let _ss=null,_sc=0;
+function stopScan(back){clearInterval(_sc);if(_ss){_ss.getTracks().forEach(t=>t.stop());_ss=null}ov('');if(back)syncSheet()}
+async function scanQR(){if(!('BarcodeDetector' in window))return toast('اسکن در این مرورگر پشتیبانی نمی‌شود؛ با دوربین گوشی کد را بخوانید و متن را بچسبانید');
+ let det;try{det=new BarcodeDetector({formats:['qr_code']})}catch(e){return toast('اسکن در این مرورگر پشتیبانی نمی‌شود')}
+ ov(`<h1>اسکن کد QR</h1><video id="qv" playsinline muted style="width:100%;border-radius:14px;background:#000"></video><div class="mut" style="margin-top:8px">کد QR را از «تنظیمات ← نمایش کد QR» دستگاه دیگر مقابل دوربین بگیرید.</div><button style="width:100%;margin-top:10px" onclick="stopScan(1)">بستن</button>`);
+ try{_ss=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});const v=$('#qv');v.srcObject=_ss;await v.play()}catch(e){stopScan(1);return toast('اجازهٔ دوربین داده نشد')}
+ _sc=setInterval(async()=>{try{const r=await det.detect($('#qv'));for(const b of r){if(/^RXSYNC[12]:/.test(b.rawValue)){const t=b.rawValue;stopScan(1);fillConn(t);return}}}catch(e){}},350)}
 
 function ov(h){$('#ov').innerHTML=h?`<div class="sheet" onclick="if(event.target===this)ov('')"><div>${h}</div></div>`:''}
 function ask(m,f){window._f=f;ov(`<p>${esc(m)}</p><div class="row"><button class="p" onclick="ov('');_f()">بله</button><button onclick="ov('')">انصراف</button></div>`)}
